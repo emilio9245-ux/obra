@@ -20,7 +20,7 @@ label{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}
 ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </style></head><body><div class="w">
 <h1>Obra em realidade aumentada</h1>
-<p class="mut">Compost barn · Chácara Nielt · publicado em 26/11/2026, 16:20:47</p>
+<p class="mut" id="quando">Compost barn · Chácara Nielt</p>
 <form id="trava" hidden>
   <p>Digite a senha do curral.</p>
   <input id="senha" type="password" autocomplete="current-password" aria-label="Senha">
@@ -39,7 +39,8 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </div>
 </div>
 <script>
-const SALT='r2cTEi8tESiFD4EYYhXu5Q==', ITER=210000, MODELOS=[{"id":"cubo-livre","nome":"1 · Cubo — sem marco","nota":"Teste de escritório: um cubo azul de 30 cm deve aparecer no chão ou na mesa.","f":"m/cubo-livre-6ed3fe494c.bin","iv":"jBn8noA4Hd6rREef","mb":0},{"id":"cubo-marco","nome":"2 · Cubo — com o marco de papel","nota":"Teste de escritório: com o marco impresso na mesa, o cubo nasce na cruz e a seta amarela segue a do papel.","f":"m/cubo-marco-759eb6511a.bin","iv":"w+Bdpjd2+5L4c5Ih","mb":0.1},{"id":"baias-marco","nome":"3 · Baias — com o marco de papel (na obra)","nota":"Aponte a câmera para o marco impresso no chão.","f":"m/baias-marco-b3c02052f4.bin","iv":"VHAJy9d3A7s7uCff","mb":2.5}];
+let SALT, ITER, MODELOS;
+async function lista(){ const r=await fetch('lista.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); SALT=j.salt; ITER=j.iter; MODELOS=j.modelos; document.getElementById('quando').textContent='Compost barn · Chácara Nielt · publicado em '+j.quando; }
 const CHAVE_SENHA='curral_nielt_senha';
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function chave(senha){
@@ -47,11 +48,12 @@ async function chave(senha){
   return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(SALT),iterations:ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
 }
 async function abre(k,m){
-  const r=await fetch(m.f,{cache:'no-cache'}); if(!r.ok) throw new Error('baixar');
+  const r=await fetch(m.f,{cache:'no-store'}); if(!r.ok) throw new Error('baixar');
   const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(m.iv)},k,await r.arrayBuffer());
   return URL.createObjectURL(new Blob([d],{type:'model/vnd.usdz+zip'}));
 }
 async function entrar(senha,lembrar){
+  if(!MODELOS) await lista();
   const k=await chave(senha);
   try{ await abre(k,MODELOS[0]).then(u=>{ MODELOS[0].url=u; }); }catch(e){ return false; }
   try{ if(lembrar) localStorage.setItem(CHAVE_SENHA,senha); else localStorage.removeItem(CHAVE_SENHA); }catch(e){}
